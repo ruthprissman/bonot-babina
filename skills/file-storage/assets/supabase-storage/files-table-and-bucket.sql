@@ -76,12 +76,21 @@ on conflict (id) do update
 
 -- 3. כללי הגישה לקבצים בדלי (storage.objects) ---------------------------------------
 -- קריאה, ולכן גם קישור זמני (createSignedUrl): רק לקובץ שהשורה שלו גלויה לה.
+-- ועוד: מי שהעלתה קובץ שלא נוצרה לו שורה רואה אותו, כי מחיקה (remove) צריכה גם קריאה.
+-- בלי זה, הניקוי של קובץ בלי שורה לא מוחק כלום.
 drop policy if exists "<bucket> read" on storage.objects;
 create policy "<bucket> read" on storage.objects
   for select to authenticated
   using (
     bucket_id = '<bucket>'
-    and exists (select 1 from public.<parent>_files f where f.storage_key = storage.objects.name)
+    and (
+      exists (select 1 from public.<parent>_files f where f.storage_key = storage.objects.name)
+      or (
+        owner_id = (select auth.uid())::text
+        and (select public.is_allowed())
+        and not exists (select 1 from public.<parent>_files f where f.storage_key = storage.objects.name)
+      )
+    )
   );
 
 -- העלאה: מי שמעלה, ורק לתיקייה של שורה שהיא רואה: <parent>/<מזהה>/...
