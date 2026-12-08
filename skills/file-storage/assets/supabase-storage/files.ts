@@ -6,12 +6,15 @@
 //   העלאה  = הקובץ לדלי, ואז השורה בטבלה. השורה נכשלה? הקובץ נמחק, כדי שלא יישאר קובץ בלי שורה.
 //   פתיחה  = קישור זמני ל-60 שניות (createSignedUrl), רק למי שרואה את השורה.
 //   מחיקה  = קודם הקובץ, ואז השורה. כך לא נשאר בדלי קובץ שאף שורה לא מצביעה עליו.
+//
+// כל כישלון נזרק כ-FileError: הודעה בעברית למסך, ובתוך detail מה שהמסד או הדלי ענו.
+// יש במערכת יומן שגיאות (הסקיל logs-and-errors)? המסך רושם את detail ביומן, ומציג רק את ההודעה.
 
 import { supabase } from './lib/supabase'
 
 // ---- למלא לפי המערכת ----------------------------------------------------------------
 const BUCKET = '<bucket>' // למשל 'client-files'
-const TABLE = '<parent>_files' // למשל 'client_files'
+const TABLE = '<parent>_files' // למשל 'clients_files'
 const PARENT_TABLE = '<parent>' // למשל 'clients'
 const PARENT_COLUMN = '<parent_id>' // למשל 'client_id'
 const MAX_BYTES = 10 * 1024 * 1024 // כמו file_size_limit של הדלי
@@ -36,14 +39,23 @@ export type StoredFile = {
   created_at: string
 }
 
-export class FileError extends Error {}
+/** הודעה בעברית למסך. detail: מה שהמסד או הדלי ענו, ליומן השגיאות. בבדיקה לפני העלאה אין detail. */
+export class FileError extends Error {
+  readonly detail?: unknown
+  constructor(message: string, detail?: unknown) {
+    super(message)
+    this.name = 'FileError'
+    this.detail = detail
+  }
+}
 
 /** הודעה למסך לפי מה שהמסד או הדלי ענו. הפרטים עצמם לא מוצגים למשתמשת. */
 function messageFor(error: { message?: string; statusCode?: string | number; code?: string } | null): string {
   const text = `${error?.message ?? ''} ${error?.statusCode ?? ''} ${error?.code ?? ''}`
   if (/row-level security|42501|403|Unauthorized/i.test(text)) return 'אין לך הרשאה לפעולה הזו.'
-  if (/mime|type/i.test(text)) return 'סוג הקובץ לא נתמך.'
+  if (/mime|415|not supported/i.test(text)) return 'סוג הקובץ לא נתמך.'
   if (/size|413|too large/i.test(text)) return 'הקובץ גדול מדי.'
+  if (/failed to fetch|network/i.test(text)) return 'אין חיבור כרגע. נסי שוב בעוד רגע.'
   return 'הפעולה לא הצליחה. נסי שוב בעוד רגע.'
 }
 
@@ -64,7 +76,7 @@ export async function listFiles(parentId: string | number): Promise<StoredFile[]
     .select('id, storage_key, original_name, mime_type, byte_size, created_at')
     .eq(PARENT_COLUMN, parentId)
     .order('created_at', { ascending: false })
-  if (error) throw new FileError(messageFor(error))
+  if (error) throw new FileError(messageFor(error), error)
   return (data ?? []) as StoredFile[]
 }
 
@@ -82,7 +94,7 @@ export async function uploadFile(parentId: string | number, file: File): Promise
     upsert: false,
     cacheControl: '3600',
   })
-  if (up.error) throw new FileError(messageFor(up.error))
+  if (up.error) throw new FileError(messageFor(up.error), up.error)
 
   const { data, error } = await supabase
     .from(TABLE)
@@ -99,7 +111,7 @@ export async function uploadFile(parentId: string | number, file: File): Promise
   if (error || !data) {
     // אין שורה: הקובץ לא נשאר בדלי. (כלל המחיקה בדלי מרשה לה למחוק קובץ שהעלתה ואין לו שורה.)
     await supabase.storage.from(BUCKET).remove([key])
-    throw new FileError(messageFor(error))
+    throw new FileError(messageFor(error), error ?? 'no row returned')
   }
   return data as StoredFile
 }
@@ -114,7 +126,7 @@ export async function openFile(file: StoredFile, mode: 'view' | 'download' = 'vi
     const { data, error } = await supabase.storage
       .from(BUCKET)
       .createSignedUrl(file.storage_key, LINK_SECONDS, mode === 'download' ? { download: file.original_name } : undefined)
-    if (error || !data?.signedUrl) throw new FileError(messageFor(error))
+    if (error || !data?.signedUrl) throw new FileError(messageFor(error), error ?? 'no signed url')
     if (tab) {
       tab.opener = null
       tab.location.href = data.signedUrl
@@ -123,20 +135,24 @@ export async function openFile(file: StoredFile, mode: 'view' | 'download' = 'vi
     }
   } catch (e) {
     tab?.close()
-    throw e instanceof FileError ? e : new FileError(messageFor(null))
+    throw e instanceof FileError ? e : new FileError(messageFor(null), e)
   }
 }
 
 /** מחיקה: קודם הקובץ, ואז השורה. הכללים במסד ובדלי קובעים מי מורשית. */
 export async function deleteFile(file: StoredFile): Promise<void> {
   const removed = await supabase.storage.from(BUCKET).remove([file.storage_key])
-  if (removed.error) throw new FileError(messageFor(removed.error))
+  if (removed.error) throw new FileError(messageFor(removed.error), removed.error)
   // כשהכלל בדלי לא מרשה, Supabase לא מחזיר שגיאה אלא רשימה ריקה.
-  if (!removed.data || removed.data.length === 0) throw new FileError('אין לך הרשאה למחוק את הקובץ הזה.')
+  if (!removed.data || removed.data.length === 0) {
+    throw new FileError('אין לך הרשאה למחוק את הקובץ הזה.', 'storage remove returned no objects')
+  }
 
   const { data, error } = await supabase.from(TABLE).delete().eq('id', file.id).select('id')
-  if (error) throw new FileError(messageFor(error))
-  if (!data || data.length === 0) throw new FileError('הקובץ נמחק מהאחסון, אבל השורה שלו נשארה. רענני את המסך.')
+  if (error) throw new FileError(messageFor(error), error)
+  if (!data || data.length === 0) {
+    throw new FileError('הקובץ נמחק מהאחסון, אבל השורה שלו נשארה. רענני את המסך.', 'row delete returned no rows')
+  }
 }
 
 /** גודל קריא: 1.2MB, 340KB. */

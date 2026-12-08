@@ -63,7 +63,7 @@ create policy "upload <parent>_files" on public.<parent>_files
 drop policy if exists "delete <parent>_files" on public.<parent>_files;
 create policy "delete <parent>_files" on public.<parent>_files
   for delete to authenticated
-  using (<who deletes>);
+  using ((<who deletes>));
 
 -- 2. הדלי: פרטי, עם גודל מרבי וסוגים מותרים. Supabase דוחה בעצמו כל קובץ אחר --------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -94,14 +94,16 @@ create policy "<bucket> read" on storage.objects
   );
 
 -- העלאה: מי שמעלה, ורק לתיקייה של שורה שהיא רואה: <parent>/<מזהה>/...
+-- ⚠️ storage.objects.name, ולא name לבד: בתוך השאילתה על <parent>, אם יש ב-<parent> עמודה בשם name
+-- (למשל השם של הלקוחה), name לבד הוא העמודה שלה, וכל העלאה נדחית. (נמצא בהרצה על הדמו, 8.12.2026.)
 drop policy if exists "<bucket> upload" on storage.objects;
 create policy "<bucket> upload" on storage.objects
   for insert to authenticated
   with check (
     bucket_id = '<bucket>'
     and (<who uploads>)
-    and (storage.foldername(name))[1] = '<parent>'
-    and exists (select 1 from public.<parent> p where p.id::text = (storage.foldername(name))[2])
+    and (storage.foldername(storage.objects.name))[1] = '<parent>'
+    and exists (select 1 from public.<parent> p where p.id::text = (storage.foldername(storage.objects.name))[2])
   );
 
 -- מחיקה: מי שמוחקת. ומי שהעלתה קובץ שלא נוצרה לו שורה (ההעלאה נקטעה באמצע) מוחקת אותו בעצמה,

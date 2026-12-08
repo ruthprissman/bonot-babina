@@ -24,7 +24,8 @@ export type FileTableConfig = {
 
 export const FILE_TABLES: Readonly<Record<string, FileTableConfig>> = {
   // ---- למלא לפי המערכת. דוגמה: ----
-  client_files: {
+  // השם הוא השם של הטבלה במסד, <parent>_files, כמו ב-files-table.sql
+  clients_files: {
     parentTable: 'clients',
     parentColumn: 'client_id',
     access: 'private',

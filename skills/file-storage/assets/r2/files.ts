@@ -6,11 +6,14 @@
 //   העלאה  = files-upload-url (קישור ל-10 דקות) → הקובץ ישר ל-R2 → files-finalize.
 //   פתיחה  = files-download-url (קישור ל-5 דקות), רק למי שרואה את השורה.
 //   מחיקה  = files-delete: קודם R2, ואז השורה.
+//
+// כל כישלון נזרק כ-FileError: הודעה בעברית למסך, ובתוך detail מה שהשרת, המסד או R2 ענו.
+// יש במערכת יומן שגיאות (הסקיל logs-and-errors)? המסך רושם את detail ביומן, ומציג רק את ההודעה.
 
 import { supabase } from './lib/supabase'
 
 // ---- למלא לפי המערכת (אותם ערכים כמו ב-files-config.ts) ---------------------------
-const TABLE = '<parent>_files' // השם ב-FILE_TABLES, למשל 'client_files'
+const TABLE = '<parent>_files' // השם ב-FILE_TABLES, למשל 'clients_files'
 const PARENT_COLUMN = '<parent_id>' // למשל 'client_id'
 const ACCESS: 'private' | 'public' = 'private'
 const MAX_BYTES = 25 * 1024 * 1024
@@ -33,7 +36,15 @@ export type StoredFile = {
   created_at: string
 }
 
-export class FileError extends Error {}
+/** הודעה בעברית למסך. detail: מה שהשרת, המסד או R2 ענו, ליומן השגיאות. בבדיקה לפני העלאה אין detail. */
+export class FileError extends Error {
+  readonly detail?: unknown
+  constructor(message: string, detail?: unknown) {
+    super(message)
+    this.name = 'FileError'
+    this.detail = detail
+  }
+}
 
 const GENERIC = 'הפעולה לא הצליחה. נסי שוב בעוד רגע.'
 
@@ -51,7 +62,7 @@ async function call<T>(name: string, body: Record<string, unknown>): Promise<T> 
         // התשובה לא הייתה JSON. נשארים עם ההודעה הכללית.
       }
     }
-    throw new FileError(message)
+    throw new FileError(message, error)
   }
   return data as T
 }
@@ -76,7 +87,7 @@ export async function listFiles(parentId: string | number): Promise<StoredFile[]
     .eq(PARENT_COLUMN, parentId)
     .not('finalized_at', 'is', null)
     .order('created_at', { ascending: false })
-  if (error) throw new FileError(GENERIC)
+  if (error) throw new FileError(GENERIC, error)
   return (data ?? []) as StoredFile[]
 }
 
@@ -117,16 +128,16 @@ export async function uploadFile(
 
   try {
     await putFile(uploadUrl, file, onProgress)
-  } catch {
+  } catch (e) {
     // האישור רואה שהקובץ לא הגיע, ומוחק את השורה שנפתחה. התשובה שלו לא חשובה כאן.
     await call('files-finalize', { table: TABLE, fileId }).catch(() => undefined)
-    throw new FileError('ההעלאה לא הצליחה. נסי שוב בעוד רגע.')
+    throw new FileError('ההעלאה לא הצליחה. נסי שוב בעוד רגע.', e)
   }
 
   await call('files-finalize', { table: TABLE, fileId })
 
   const { data, error } = await supabase.from(TABLE).select(COLUMNS).eq('id', fileId).single()
-  if (error || !data) throw new FileError(GENERIC)
+  if (error || !data) throw new FileError(GENERIC, error ?? 'no row returned')
   return data as StoredFile
 }
 
@@ -165,7 +176,7 @@ export async function openFile(file: StoredFile, mode: 'view' | 'download' = 'vi
     }
   } catch (e) {
     tab?.close()
-    throw e instanceof FileError ? e : new FileError(GENERIC)
+    throw e instanceof FileError ? e : new FileError(GENERIC, e)
   }
 }
 
