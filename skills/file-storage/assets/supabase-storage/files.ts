@@ -5,6 +5,7 @@
 // מה מגן על הקבצים: הכללים במסד ובדלי. הקוד כאן רק הולך אחריהם.
 //   העלאה  = הקובץ לדלי, ואז השורה בטבלה. השורה נכשלה? הקובץ נמחק, כדי שלא יישאר קובץ בלי שורה.
 //   פתיחה  = קישור זמני ל-60 שניות (createSignedUrl), רק למי שרואה את השורה.
+//   הורדה  = הקובץ עצמו דרך החיבור שלה (download), באותו כלל קריאה, ונשמר בשם המקורי.
 //   מחיקה  = קודם הקובץ, ואז השורה. כך לא נשאר בדלי קובץ שאף שורה לא מצביעה עליו.
 //
 // כל כישלון נזרק כ-FileError: הודעה בעברית למסך, ובתוך detail מה שהמסד או הדלי ענו.
@@ -121,11 +122,10 @@ export async function uploadFile(parentId: string | number, file: File): Promise
  * ⚠️ קוראים לה ישר מהלחיצה, לפני כל await אחר: את הלשונית פותחים מיד, אחרת הדפדפן חוסם אותה.
  */
 export async function openFile(file: StoredFile, mode: 'view' | 'download' = 'view'): Promise<void> {
-  const tab = mode === 'view' ? window.open('', '_blank') : null
+  if (mode === 'download') return downloadFile(file)
+  const tab = window.open('', '_blank')
   try {
-    const { data, error } = await supabase.storage
-      .from(BUCKET)
-      .createSignedUrl(file.storage_key, LINK_SECONDS, mode === 'download' ? { download: file.original_name } : undefined)
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(file.storage_key, LINK_SECONDS)
     if (error || !data?.signedUrl) throw new FileError(messageFor(error), error ?? 'no signed url')
     if (tab) {
       tab.opener = null
@@ -137,6 +137,23 @@ export async function openFile(file: StoredFile, mode: 'view' | 'download' = 'vi
     tab?.close()
     throw e instanceof FileError ? e : new FileError(messageFor(null), e)
   }
+}
+
+/**
+ * הורדה עם השם המקורי. הקובץ יורד דרך החיבור שלה (אותו כלל קריאה), ונשמר בשם מהשורה.
+ * לא בקישור עם download=<שם>: שם בעברית יצא שם מקודד, %D7%A7... (נבדק על הדמו, 8.12.2026).
+ */
+async function downloadFile(file: StoredFile): Promise<void> {
+  const { data, error } = await supabase.storage.from(BUCKET).download(file.storage_key)
+  if (error || !data) throw new FileError(messageFor(error), error ?? 'no data')
+  const href = URL.createObjectURL(data)
+  const a = document.createElement('a')
+  a.href = href
+  a.download = file.original_name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(href), 60_000)
 }
 
 /** מחיקה: קודם הקובץ, ואז השורה. הכללים במסד ובדלי קובעים מי מורשית. */
