@@ -49,7 +49,7 @@ create policy "allowed read <parent>_files" on public.<parent>_files
   );
 
 -- 2. כמה נפח תופסים כל הקבצים ב-R2 -------------------------------------------------
--- הפונקציה files-upload-url חוסמת העלאה שתעבור את הסף (STORAGE_BLOCK_BYTES).
+-- הפונקציה files-upload-url חוסמת העלאה שתעבור את הגבול שבחרה (files_limit_r2_bytes ב-system_settings).
 -- טבלת קבצים חדשה ב-R2? מוסיפים אותה כאן בשורת union all, ושולחים שוב.
 create or replace function public.files_total_bytes()
 returns bigint

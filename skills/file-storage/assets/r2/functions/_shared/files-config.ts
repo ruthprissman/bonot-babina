@@ -3,6 +3,7 @@
 //
 // כל שורה כאן = טבלת קבצים אחת (files-table.sql), ששייכת לטבלה אחת במערכת.
 // התפקידים הם אותם תפקידים של has_role, מהסקיל permissions.
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { HttpError } from './http.ts'
 
 export type FileTableConfig = {
@@ -42,10 +43,25 @@ export const FILE_TABLES: Readonly<Record<string, FileTableConfig>> = {
 }
 
 /**
- * סף החסימה: 9.5GB. ‏R2 נותן 10GB בחודש בלי תשלום, ומעבר לזה מחייב את הכרטיס.
- * הוא לא עוצר לבד. לכן המערכת עוצרת לפני: העלאה שתעבור את הסף נחסמת, עם הסבר.
+ * הגבול לכל הקבצים ב-R2 יחד. ‏R2 נותן 10GB בחודש בלי תשלום, מחייב את הכרטיס מעבר לזה, ולא עוצר לבד.
+ * לכן המערכת עוצרת לפני: העלאה שתעבור את הגבול נחסמת, עם הסבר.
+ * את הגבול היא בחרה, והוא נשמר ב-system_settings, בשורה files_limit_r2_bytes (storage-limit.sql).
+ * משנים אותו שם, בלי קוד ובלי דיפלוי. הפונקציה קוראת אותו בכל העלאה.
+ * אין שורה, או שהערך לא מספר? ברירת המחדל, 10GB (ג׳יגה = 1,000,000,000). אף פעם לא "בלי גבול".
  */
-export const STORAGE_BLOCK_BYTES = 10_200_547_328
+export const STORAGE_LIMIT_KEY = 'files_limit_r2_bytes'
+export const DEFAULT_STORAGE_LIMIT_BYTES = 10_000_000_000
+
+export async function storageLimitBytes(admin: SupabaseClient): Promise<number> {
+  const { data, error } = await admin
+    .from('system_settings')
+    .select('value')
+    .eq('key', STORAGE_LIMIT_KEY)
+    .maybeSingle()
+  if (error) throw new Error(`קריאת הגבול נכשלה: ${error.message}`)
+  const value = typeof data?.value === 'string' && /^\d{1,18}$/.test(data.value) ? Number(data.value) : NaN
+  return Number.isSafeInteger(value) ? value : DEFAULT_STORAGE_LIMIT_BYTES
+}
 
 /**
  * סוגים שמותר להציג בדפדפן (inline). כל סוג אחר יורד כקובץ, ולא נפתח כדף.

@@ -9,7 +9,7 @@ import {
   userClient,
 } from '../_shared/http.ts'
 import { loadR2Config, presignUrl } from '../_shared/r2.ts'
-import { STORAGE_BLOCK_BYTES, tableConfig } from '../_shared/files-config.ts'
+import { storageLimitBytes, tableConfig } from '../_shared/files-config.ts'
 
 /**
  * מכין העלאה: בודק מי מבקשת, יוצר שורה בטבלת הקבצים, ומחזיר קישור חתום
@@ -64,13 +64,13 @@ Deno.serve(async (req) => {
 
     const admin = adminClient()
 
-    // ---- סף נפח: לא להגיע ל-10GB לעולם ----
+    // ---- הגבול לכל הקבצים יחד, שהיא בחרה (system_settings) ----
     const { data: total, error: totalError } = await admin.rpc('files_total_bytes')
     if (totalError) throw new Error(`חישוב הנפח נכשל: ${totalError.message}`)
-    if (Number(total ?? 0) + size > STORAGE_BLOCK_BYTES) {
+    if (Number(total ?? 0) + size > (await storageLimitBytes(admin))) {
       throw new HttpError(
         507,
-        'שטח האחסון כמעט מלא. צריך לפנות מקום, או להחליט על תשלום, לפני שמעלים עוד קבצים.',
+        'שטח הקבצים הגיע לגבול שנקבע. צריך לפנות מקום, או להגדיל את הגבול, לפני שמעלים עוד קבצים.',
       )
     }
 

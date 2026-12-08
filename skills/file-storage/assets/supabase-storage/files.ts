@@ -53,6 +53,10 @@ export class FileError extends Error {
 /** הודעה למסך לפי מה שהמסד או הדלי ענו. הפרטים עצמם לא מוצגים למשתמשת. */
 function messageFor(error: { message?: string; statusCode?: string | number; code?: string } | null): string {
   const text = `${error?.message ?? ''} ${error?.statusCode ?? ''} ${error?.code ?? ''}`
+  // הגבול לכל הקבצים יחד (storage-limit.sql): השורה נדחתה, והקובץ שעלה נמחק
+  if (/files_storage_limit_reached/.test(text)) {
+    return 'שטח הקבצים הגיע לגבול שנקבע. צריך לפנות מקום, או להגדיל את הגבול, לפני שמעלים עוד קבצים.'
+  }
   if (/row-level security|42501|403|Unauthorized/i.test(text)) return 'אין לך הרשאה לפעולה הזו.'
   if (/mime|415|not supported/i.test(text)) return 'סוג הקובץ לא נתמך.'
   if (/size|413|too large/i.test(text)) return 'הקובץ גדול מדי.'
