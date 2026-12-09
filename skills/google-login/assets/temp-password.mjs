@@ -35,15 +35,10 @@ const mgmt = (path, init = {}) =>
 const kr = await mgmt('/api-keys');
 if (!kr.ok) fail('api-keys', kr.status);
 const keys = await kr.json();
-const key =
-  keys.find((k) => k.name === 'service_role' && k.api_key?.startsWith('eyJ'))?.api_key ||
-  keys.find((k) => k.type === 'secret' && k.api_key?.startsWith('sb_secret_'))?.api_key;
+// Only the legacy service_role JWT. The new sb_secret_ key comes back masked here, so without it: stop.
+const key = keys.find((k) => k.name === 'service_role' && k.api_key?.startsWith('eyJ'))?.api_key;
 if (!key) fail('service-key');
-const authHeaders = {
-  apikey: key,
-  'Content-Type': 'application/json',
-  ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}),
-};
+const authHeaders = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
 const auth = (path, init) => fetch(`https://${ref}.supabase.co/auth/v1${path}`, { ...init, headers: authHeaders });
 
 // 2. Is there already an account with this email?
