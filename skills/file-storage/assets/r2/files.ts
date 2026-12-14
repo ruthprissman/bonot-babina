@@ -23,7 +23,7 @@ const EXT_BY_TYPE: Record<string, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
 }
-// רק לדלי ציבורי: הכתובת הקבועה שלו (דומיין משלה, ולבדיקות בלבד r2.dev). זה לא סוד.
+// רק ל-Bucket ציבורי: הכתובת הקבועה שלו (דומיין משלה, ולבדיקות בלבד r2.dev). זה לא סוד.
 const PUBLIC_BASE_URL = (import.meta.env.VITE_FILES_PUBLIC_URL ?? '').replace(/\/+$/, '')
 // --------------------------------------------------------------------------------------
 
@@ -102,7 +102,7 @@ function putFile(url: string, file: File, onProgress?: (percent: number) => void
       if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100))
     }
     xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`PUT ${xhr.status}`)))
-    // ⚠️ שגיאת רשת כאן היא בדרך כלל CORS של הדלי, ולא החיבור שלה. ראו "כשמשהו נכשל" בסקיל.
+    // ⚠️ שגיאת רשת כאן היא בדרך כלל CORS של ה-Bucket, ולא החיבור שלה. ראו "כשמשהו נכשל" בסקיל.
     xhr.onerror = () => reject(new Error('PUT network error'))
     xhr.ontimeout = () => reject(new Error('PUT timeout'))
     xhr.send(file)
@@ -141,7 +141,7 @@ export async function uploadFile(
   return data as StoredFile
 }
 
-/** הכתובת הקבועה של קובץ בדלי ציבורי. */
+/** הכתובת הקבועה של קובץ ב-Bucket ציבורי. */
 export function publicUrl(file: StoredFile): string {
   return `${PUBLIC_BASE_URL}/${file.storage_key.split('/').map(encodeURIComponent).join('/')}`
 }

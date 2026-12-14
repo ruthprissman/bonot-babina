@@ -1,11 +1,11 @@
--- קבצים ב-Supabase Storage: טבלת הקבצים, הדלי הפרטי, וכללי הגישה.
+-- קבצים ב-Supabase Storage: טבלת הקבצים, ה-Bucket הפרטי, וכללי הגישה.
 -- תבנית. Claude ממלא את מה שבסוגריים המשולשים לפי "מה שומרים איפה.md" והתכנון,
 -- שומר ב-supabase/migrations/<YYYYMMDDHHMMSS>_<parent>_files.sql, ושולח בדיוק כמו שהוא.
 --
 --   <parent>        הטבלה שהקבצים שייכים לה, למשל clients
 --   <parent_id>     העמודה בטבלת הקבצים, למשל client_id
 --   <id type>       הסוג של המזהה בטבלה <parent> (bigint או uuid)
---   <bucket>        שם הדלי: אותיות באנגלית, ספרות ומקפים, למשל client-files
+--   <bucket>        שם ה-Bucket: אותיות באנגלית, ספרות ומקפים, למשל client-files
 --   <max bytes>     הגודל המרבי לקובץ, בבתים. בתוכנית החינמית עד 50MB (52428800)
 --   <who sees>      מי רואה קבצים. בדרך כלל כל מי שברשימה: (select public.is_allowed())
 --                   ויש תפקיד שלא רואה קבצים בכלל? רק התפקידים שרואים, למשל
@@ -17,7 +17,7 @@
 -- מי רואה קובץ: מי שרואה את השורה שלו בטבלת הקבצים. ומי שרואה שורה בטבלת הקבצים:
 -- <who sees>, וגם רואה את השורה של <parent> שהקובץ שייך לה (הכללים של <parent> חלים גם כאן).
 --
--- הקובץ עצמו בדלי. בטבלה רק המפתח שלו (storage_key), השם המקורי, הסוג והגודל.
+-- הקובץ עצמו ב-Bucket. בטבלה רק המפתח שלו (storage_key), השם המקורי, הסוג והגודל.
 begin;
 
 -- 1. טבלת הקבצים -----------------------------------------------------------------
@@ -65,7 +65,7 @@ create policy "delete <parent>_files" on public.<parent>_files
   for delete to authenticated
   using ((<who deletes>));
 
--- 2. הדלי: פרטי, עם גודל מרבי וסוגים מותרים. Supabase דוחה בעצמו כל קובץ אחר --------
+-- 2. ה-Bucket: פרטי, עם גודל מרבי וסוגים מותרים. Supabase דוחה בעצמו כל קובץ אחר --------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('<bucket>', '<bucket>', false, <max bytes>,
         array['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])  -- לפי התכנון
@@ -74,7 +74,7 @@ on conflict (id) do update
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
--- 3. כללי הגישה לקבצים בדלי (storage.objects) ---------------------------------------
+-- 3. כללי הגישה לקבצים ב-Bucket (storage.objects) ---------------------------------------
 -- קריאה, ולכן גם קישור זמני (createSignedUrl): רק לקובץ שהשורה שלו גלויה לה.
 -- ועוד: מי שהעלתה קובץ שלא נוצרה לו שורה רואה אותו, כי מחיקה (remove) צריכה גם קריאה.
 -- בלי זה, הניקוי של קובץ בלי שורה לא מוחק כלום.
@@ -107,7 +107,7 @@ create policy "<bucket> upload" on storage.objects
   );
 
 -- מחיקה: מי שמוחקת. ומי שהעלתה קובץ שלא נוצרה לו שורה (ההעלאה נקטעה באמצע) מוחקת אותו בעצמה,
--- כדי שלא יישאר בדלי קובץ בלי שורה.
+-- כדי שלא יישאר ב-Bucket קובץ בלי שורה.
 drop policy if exists "<bucket> delete" on storage.objects;
 create policy "<bucket> delete" on storage.objects
   for delete to authenticated

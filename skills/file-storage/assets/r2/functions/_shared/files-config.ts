@@ -11,7 +11,7 @@ export type FileTableConfig = {
   parentTable: string
   /** העמודה בטבלת הקבצים, למשל 'client_id'. */
   parentColumn: string
-  /** 'private' = דלי פרטי, נפתח רק בקישור זמני. 'public' = דלי ציבורי, כתובת קבועה. */
+  /** 'private' = Bucket פרטי, נפתח רק בקישור זמני. 'public' = Bucket ציבורי, כתובת קבועה. */
   access: 'private' | 'public'
   /** מי מעלה. */
   uploadRoles: readonly string[]

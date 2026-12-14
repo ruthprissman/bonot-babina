@@ -1,7 +1,7 @@
 /**
  * גישה ל-Cloudflare R2 דרך ה-S3 API, עם חתימת AWS Signature V4.
  *
- * הדלי הפרטי בלי כתובת ציבורית קבועה. כל גישה נעשית בקישור חתום קצר־מועד
+ * ה-Bucket הפרטי בלי כתובת ציבורית קבועה. כל גישה נעשית בקישור חתום קצר־מועד
  * שנוצר כאן בשרת, אחרי בדיקת הרשאה.
  *
  * ⚠️ ההעלאה עצמה נעשית ישירות מהדפדפן ל-R2 בקישור חתום, ולא דרך הפונקציה.
@@ -20,13 +20,13 @@ export type R2Config = {
   accessKeyId: string
   secretAccessKey: string
   bucket: string
-  /** "eu" לדלי שנפתח באזור השיפוט של האיחוד האירופי. ריק = רגיל. */
+  /** "eu" ל-Bucket שנפתח באזור השיפוט של האיחוד האירופי. ריק = רגיל. */
   jurisdiction: string | null
 }
 
 /**
- * ‏`bucketVar` הוא שם הסוד שבו שם הדלי: R2_BUCKET לדלי הפרטי, R2_PUBLIC_BUCKET לציבורי.
- * לכל דלי מקום משלו: R2_JURISDICTION לפרטי, R2_PUBLIC_JURISDICTION לציבורי.
+ * ‏`bucketVar` הוא שם הסוד שבו שם ה-Bucket: R2_BUCKET ל-Bucket הפרטי, R2_PUBLIC_BUCKET לציבורי.
+ * לכל Bucket מקום משלו: R2_JURISDICTION לפרטי, R2_PUBLIC_JURISDICTION לציבורי.
  */
 export function loadR2Config(bucketVar: 'R2_BUCKET' | 'R2_PUBLIC_BUCKET' = 'R2_BUCKET'): R2Config {
   const accountId = Deno.env.get('R2_ACCOUNT_ID')

@@ -1,14 +1,14 @@
 // קבצים ב-Supabase Storage: העלאה, רשימה, פתיחה ומחיקה.
-// תבנית. Claude מעתיק ל-app/src/files.ts וממלא את הקבועים לפי הטבלה והדלי שנבנו
+// תבנית. Claude מעתיק ל-app/src/files.ts וממלא את הקבועים לפי הטבלה וה-Bucket שנבנו
 // (files-table-and-bucket.sql). את החיבור ל-Supabase מייבאים מהקובץ הקיים, ולא יוצרים לקוח שני.
 //
-// מה מגן על הקבצים: הכללים במסד ובדלי. הקוד כאן רק הולך אחריהם.
-//   העלאה  = הקובץ לדלי, ואז השורה בטבלה. השורה נכשלה? הקובץ נמחק, כדי שלא יישאר קובץ בלי שורה.
+// מה מגן על הקבצים: הכללים במסד וב-Bucket. הקוד כאן רק הולך אחריהם.
+//   העלאה  = הקובץ ל-Bucket, ואז השורה בטבלה. השורה נכשלה? הקובץ נמחק, כדי שלא יישאר קובץ בלי שורה.
 //   פתיחה  = קישור זמני ל-60 שניות (createSignedUrl), רק למי שרואה את השורה.
 //   הורדה  = הקובץ עצמו דרך החיבור שלה (download), באותו כלל קריאה, ונשמר בשם המקורי.
-//   מחיקה  = קודם הקובץ, ואז השורה. כך לא נשאר בדלי קובץ שאף שורה לא מצביעה עליו.
+//   מחיקה  = קודם הקובץ, ואז השורה. כך לא נשאר ב-Bucket קובץ שאף שורה לא מצביעה עליו.
 //
-// כל כישלון נזרק כ-FileError: הודעה בעברית למסך, ובתוך detail מה שהמסד או הדלי ענו.
+// כל כישלון נזרק כ-FileError: הודעה בעברית למסך, ובתוך detail מה שהמסד או ה-Bucket ענו.
 // יש במערכת יומן שגיאות (הסקיל logs-and-errors)? המסך רושם את detail ביומן, ומציג רק את ההודעה.
 
 import { supabase } from './lib/supabase'
@@ -18,8 +18,8 @@ const BUCKET = '<bucket>' // למשל 'client-files'
 const TABLE = '<parent>_files' // למשל 'clients_files'
 const PARENT_TABLE = '<parent>' // למשל 'clients'
 const PARENT_COLUMN = '<parent_id>' // למשל 'client_id'
-const MAX_BYTES = 10 * 1024 * 1024 // כמו file_size_limit של הדלי
-// הסוגים המותרים, וסיומת לכל אחד. כמו allowed_mime_types של הדלי.
+const MAX_BYTES = 10 * 1024 * 1024 // כמו file_size_limit של ה-Bucket
+// הסוגים המותרים, וסיומת לכל אחד. כמו allowed_mime_types של ה-Bucket.
 const EXT_BY_TYPE: Record<string, string> = {
   'application/pdf': 'pdf',
   'image/jpeg': 'jpg',
@@ -40,7 +40,7 @@ export type StoredFile = {
   created_at: string
 }
 
-/** הודעה בעברית למסך. detail: מה שהמסד או הדלי ענו, ליומן השגיאות. בבדיקה לפני העלאה אין detail. */
+/** הודעה בעברית למסך. detail: מה שהמסד או ה-Bucket ענו, ליומן השגיאות. בבדיקה לפני העלאה אין detail. */
 export class FileError extends Error {
   readonly detail?: unknown
   constructor(message: string, detail?: unknown) {
@@ -50,7 +50,7 @@ export class FileError extends Error {
   }
 }
 
-/** הודעה למסך לפי מה שהמסד או הדלי ענו. הפרטים עצמם לא מוצגים למשתמשת. */
+/** הודעה למסך לפי מה שהמסד או ה-Bucket ענו. הפרטים עצמם לא מוצגים למשתמשת. */
 function messageFor(error: { message?: string; statusCode?: string | number; code?: string } | null): string {
   const text = `${error?.message ?? ''} ${error?.statusCode ?? ''} ${error?.code ?? ''}`
   // הגבול לכל הקבצים יחד (storage-limit.sql): השורה נדחתה, והקובץ שעלה נמחק
@@ -64,7 +64,7 @@ function messageFor(error: { message?: string; statusCode?: string | number; cod
   return 'הפעולה לא הצליחה. נסי שוב בעוד רגע.'
 }
 
-/** בדיקה לפני ההעלאה, כדי להסביר במסך. הדלי בודק שוב בעצמו. */
+/** בדיקה לפני ההעלאה, כדי להסביר במסך. ה-Bucket בודק שוב בעצמו. */
 export function checkFile(file: File): string | null {
   if (!EXT_BY_TYPE[file.type]) {
     return `סוג הקובץ לא נתמך. אפשר להעלות: ${Object.values(EXT_BY_TYPE).join(', ').toUpperCase()}.`
@@ -85,7 +85,7 @@ export async function listFiles(parentId: string | number): Promise<StoredFile[]
   return (data ?? []) as StoredFile[]
 }
 
-/** העלאה: הקובץ לדלי, ואז השורה. מחזיר את השורה החדשה. */
+/** העלאה: הקובץ ל-Bucket, ואז השורה. מחזיר את השורה החדשה. */
 export async function uploadFile(parentId: string | number, file: File): Promise<StoredFile> {
   const problem = checkFile(file)
   if (problem) throw new FileError(problem)
@@ -114,7 +114,7 @@ export async function uploadFile(parentId: string | number, file: File): Promise
     .select('id, storage_key, original_name, mime_type, byte_size, created_at')
     .single()
   if (error || !data) {
-    // אין שורה: הקובץ לא נשאר בדלי. (כלל המחיקה בדלי מרשה לה למחוק קובץ שהעלתה ואין לו שורה.)
+    // אין שורה: הקובץ לא נשאר ב-Bucket. (כלל המחיקה ב-Bucket מרשה לה למחוק קובץ שהעלתה ואין לו שורה.)
     await supabase.storage.from(BUCKET).remove([key])
     throw new FileError(messageFor(error), error ?? 'no row returned')
   }
@@ -160,11 +160,11 @@ async function downloadFile(file: StoredFile): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(href), 60_000)
 }
 
-/** מחיקה: קודם הקובץ, ואז השורה. הכללים במסד ובדלי קובעים מי מורשית. */
+/** מחיקה: קודם הקובץ, ואז השורה. הכללים במסד וב-Bucket קובעים מי מורשית. */
 export async function deleteFile(file: StoredFile): Promise<void> {
   const removed = await supabase.storage.from(BUCKET).remove([file.storage_key])
   if (removed.error) throw new FileError(messageFor(removed.error), removed.error)
-  // כשהכלל בדלי לא מרשה, Supabase לא מחזיר שגיאה אלא רשימה ריקה.
+  // כשהכלל ב-Bucket לא מרשה, Supabase לא מחזיר שגיאה אלא רשימה ריקה.
   if (!removed.data || removed.data.length === 0) {
     throw new FileError('אין לך הרשאה למחוק את הקובץ הזה.', 'storage remove returned no objects')
   }
