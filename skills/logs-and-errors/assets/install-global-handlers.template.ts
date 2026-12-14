@@ -43,7 +43,7 @@ export function installGlobalErrorHandlers(): void {
   // 2. chunk שנעלם — כמעט תמיד טאב שהיה פתוח לאורך דיפלוי (שם הקובץ עם ה-hash
   //    כבר לא קיים ב-CDN).
   //
-  //    ⚠️ level: "warning" במכוון. זו תקלת תשתית צפויה ולא באג בקוד; בדלי
+  //    ⚠️ level: "warning" במכוון. זו תקלת תשתית צפויה ולא באג בקוד; ב-Bucket
   //    ה-"error" היא הייתה מטביעה TypeError אמיתיים.
   //
   //    ⚠️ אנחנו **לא** קוראים ל-preventDefault ו**לא** מרעננים אוטומטית:

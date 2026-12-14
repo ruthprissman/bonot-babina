@@ -27,7 +27,7 @@ const CASES = [
   // ⚠️ תווים ש-encodeURIComponent משאיר: AWS דורש אותם מקודדים.
   { method: "GET", key: "clients/it's (a) test!/file*.pdf", query: {} },
   { method: "GET", key: "פשוט/עברית/בנתיב.pdf", query: {} },
-  // רשימת הדלי: נתיב ריק ושאילתה.
+  // רשימת ה-Bucket: נתיב ריק ושאילתה.
   { method: "GET", key: "", query: { "list-type": "2", "max-keys": "1000", "continuation-token": "a+b/c=" } },
   { method: "HEAD", key: "clients/42/x.png", query: {} },
 ];
@@ -98,7 +98,7 @@ const fails = [];
 for (const jurisdiction of [null, "eu"]) {
   const cfg = { ...FIXED, jurisdiction };
   for (const c of CASES) {
-    const label = `${c.method} "${c.key || "(הדלי)"}"${jurisdiction ? " [eu]" : ""}`;
+    const label = `${c.method} "${c.key || "(ה-Bucket)"}"${jurisdiction ? " [eu]" : ""}`;
     const a = signature_server(cfg, c.method, c.key, c.query, FIXED.date);
     const b = r2SignedHeaders(cfg, c.method, c.key, c.query, FIXED.date);
     if (a.url !== b.url) {

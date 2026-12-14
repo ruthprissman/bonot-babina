@@ -3,7 +3,7 @@ import { loadR2Config, presignUrl } from '../_shared/r2.ts'
 import { tableConfig, VIEWABLE_TYPES } from '../_shared/files-config.ts'
 
 /**
- * קישור קצר־מועד לקובץ בדלי הפרטי.
+ * קישור קצר־מועד לקובץ ב-Bucket הפרטי.
  *
  * אין כתובת ציבורית קבועה. הקישור נוצר רק אחרי בדיקת הרשאה, ופג תוך חמש
  * דקות — מספיק לפתוח, קצר מכדי לשתף הלאה. (קובץ שנפתח, אפשר לשמור.)
@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
     await requireUser(req)
     const { table, fileId, disposition = 'inline' } = (await req.json()) ?? {}
     const cfg = tableConfig(table)
-    if (cfg.access !== 'private') throw new HttpError(400, 'לקבצים בדלי הציבורי יש כתובת קבועה')
+    if (cfg.access !== 'private') throw new HttpError(400, 'לקבצים ב-Bucket הציבורי יש כתובת קבועה')
     if (!fileId) throw new HttpError(400, 'חסר מזהה קובץ')
 
     // ⚠️ דרך לקוח המשתמשת ולא ה-admin: ה-RLS מוודא שהיא בכלל רשאית לראות את השורה.
