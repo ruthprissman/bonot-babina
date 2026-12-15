@@ -11,8 +11,8 @@
 //    ככה נמצא בדפדפן). אף פעם לא מפתח service_role ולא הטוקן.
 // ⚠️ SOURCES: לפי "תכנון הטבלאות.md". כל טבלה שיש בה פרטים שמזהים אדם או עסק:
 //    table: שם הטבלה. columns: העמודות שמזהות (שם, טלפון, מייל, שם העסק, כתובת, ת"ז).
-//    markColumn: העמודה שבה כתוב MARK ברשומת בדיקה ('בדיקה מדריך – …', או המשתמשת של סוכן
-//    הבדיקות, 'משתמשת בדיקה'). שורות כאלה לא נבדקות, כמו ש-only-test-rows משאיר אותן במסך.
+//    markColumn: העמודה שבה רשומת בדיקה מתחילה ב-MARK. שורות כאלה לא נבדקות. רק "מתחילה":
+//    שם אמיתי שיש בו את המילה באמצע (וגם "משתמשת בדיקה" של סוכן הבדיקות) נבדק, ומונע צילום.
 //    exceptMe: true ברשימת המורשות, כדי שהשם שלה עצמה (בפס העליון) לא ייחשב.
 // ⚠️ MARK: מה שמסמן רשומת בדיקה. בדרך כלל 'בדיקה'.
 
@@ -51,7 +51,7 @@ async () => {
     if (!res.ok) return { error: `read-failed:${src.table}:${res.status}` }
     const rows = await res.json()
     for (const row of rows) {
-      if (String(row[src.markColumn] ?? '').includes(MARK)) continue
+      if (String(row[src.markColumn] ?? '').startsWith(MARK)) continue
       if (src.exceptMe && Object.values(row).some((v) => String(v ?? '').toLowerCase() === myEmail)) continue
       for (const c of src.columns) {
         const v = String(row[c] ?? '').trim()
