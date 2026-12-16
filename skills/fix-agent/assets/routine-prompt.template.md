@@ -71,6 +71,7 @@ curl -sS -X POST "{{SUPABASE_URL}}/rest/v1/rpc/agent_read_errors" \
 4. אם יש `CHANGELOG.md`: שורה בעברית, בשפה של משתמשת, תחת `[Unreleased]` (✅ "תוקן: מסך הלקוחות שלא נטען אחרי עדכון המערכת", ❌ "Fixed null check in ClientsScreen.tsx").
 5. בדיקות:
 {{VERIFY_COMMANDS}}
+   ואם ב-`app/package.json` יש עכשיו פקודה `test` שלא ברשימה (בדיקות אוטומטיות שנוספו אחרי שהסוכן נוצר): גם `npm test`. בדיקה שנכשלת אחרי התיקון, ועברה לפניו: התיקון שבר משהו, ולא דוחפים.
    בנייה שנכשלת רק בגלל משתני `VITE_*` שאין בענן: לא כישלון של התיקון. כתבי שהבנייה לא רצה, ולמה. כישלון אמיתי שלא הצלחת לפתור: לא דוחפים, והתיקון בדוח כ"נמצא, לא תוקן", עם הסיבה.
 6. commit אחד (בלי trailer), ו-`git push -u origin <branch>`. נדחה? כתבי בדוח את השגיאה המדויקת.
 7. PR טיוטה, דרך ה-REST (`gh pr` לא עובד כאן): `gh api repos/{{REPO_SLUG}}/pulls -f title='<כותרת בעברית>' -f head=<branch> -f base={{MAIN_BRANCH}} -F draft=true -f body='<תיאור בעברית>'`. נכשל? קישור האישור הוא `{{REPO_URL}}/compare/{{MAIN_BRANCH}}...<branch>?expand=1`.
