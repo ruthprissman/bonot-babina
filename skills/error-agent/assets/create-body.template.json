@@ -1,0 +1,35 @@
+{
+  "name": "סוכן שגיאות שבועי — {{SYSTEM_NAME}}",
+  "cron_expression": "CRON_TZ=Asia/Jerusalem 30 8 * * 0",
+  "enabled": true,
+  "mcp_connections": [
+    {
+      "connector_uuid": "{{GMAIL_CONNECTOR_UUID}}",
+      "name": "{{GMAIL_CONNECTOR_NAME}}",
+      "url": "{{GMAIL_CONNECTOR_URL}}"
+    }
+  ],
+  "job_config": {
+    "ccr": {
+      "environment_id": "{{CLOUD_ENVIRONMENT_ID}}",
+      "session_context": {
+        "model": "claude-sonnet-5-5",
+        "sources": [
+          { "git_repository": { "url": "{{REPO_URL}}" } }
+        ],
+        "allowed_tools": ["Bash", "Read", "Write", "Edit", "Glob", "Grep"]
+      },
+      "events": [
+        {
+          "data": {
+            "uuid": "{{FRESH_LOWERCASE_UUID_V4}}",
+            "session_id": "",
+            "type": "user",
+            "parent_tool_use_id": null,
+            "message": { "role": "user", "content": "{{FILLED_ROUTINE_PROMPT}}" }
+          }
+        }
+      ]
+    }
+  }
+}

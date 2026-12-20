@@ -1,0 +1,123 @@
+# סוכן השגיאות השבועי, דרך 2: GitHub Actions, על המנוי שלה. נוצר מהסקיל error-agent.
+#
+# שני סודות בריפו, ששום קובץ לא מכיל: CLAUDE_CODE_OAUTH_TOKEN (המנוי שלה) ו-AGENT_KEY (מפתח הסוכן).
+# Claude לא רואה אף אחד מהם: את יומן השגיאות קורא הצעד שלפניו, והטוקן הולך ישר לכלי.
+# Claude מתקן ושומר גרסה בענפים במחשב של הריצה. מי שדוחף את הענפים ופותח את הדוח הוא הצעד שאחריו.
+# משימה מתוזמנת רצה רק מהענף הראשי. הקובץ הזה, וגם .github/error-agent/prompt.md, חייבים להיות שם.
+
+name: סוכן שגיאות שבועי
+
+on:
+  schedule:
+    - cron: '{{CRON}}'
+      timezone: 'Asia/Jerusalem'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: error-agent
+  cancel-in-progress: false
+
+env:
+  IN: ${{ github.workspace }}/.error-agent
+
+jobs:
+  error-agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: שבת וחג
+        id: day
+        env:
+          SHABBAT_HOLD: '{{SHABBAT_HOLD}}'
+        run: |
+          echo "hold=no" >> "$GITHUB_OUTPUT"
+          if [ "$SHABBAT_HOLD" = "yes" ]; then
+            today=$(TZ=Asia/Jerusalem date +%F)
+            dow=$(TZ=Asia/Jerusalem date +%u)
+            j=$(curl -sS --max-time 20 "https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&il=on&start=$today&end=$today") || j=""
+            if [ "$dow" = "6" ] || [ -z "$j" ] || printf '%s' "$j" | grep -q '"yomtov": *true'; then
+              echo "hold=yes" >> "$GITHUB_OUTPUT"
+              echo "היום שבת או חג, או שהבדיקה נכשלה: הסוכן לא רץ השבוע, ושום דבר לא נשלח." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
+      - name: הקוד
+        if: steps.day.outputs.hold != 'yes'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: יומן השגיאות
+        if: steps.day.outputs.hold != 'yes'
+        env:
+          AGENT_KEY: ${{ secrets.AGENT_KEY }}
+        run: |
+          mkdir -p "$IN"
+          echo '.error-agent/' >> .git/info/exclude
+          git config user.name >/dev/null || git config user.name 'github-actions[bot]'
+          git config user.email >/dev/null || git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          code=$(curl -sS -X POST '{{SUPABASE_URL}}/rest/v1/rpc/agent_read_errors' \
+            -H 'apikey: {{SUPABASE_ANON_KEY}}' \
+            -H "x-agent-key: $AGENT_KEY" \
+            -H 'Content-Type: application/json' \
+            -d '{"p_days":7}' \
+            -o "$IN/errors.json" -w '%{http_code}') || code=000
+          echo "$code" > "$IN/status.txt"
+          echo "יומן השגיאות: $code" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: הסוכן
+        if: steps.day.outputs.hold != 'yes'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            קראי את הקובץ .github/error-agent/prompt.md, ועשי בדיוק מה שכתוב בו.
+          claude_args: >-
+            --model claude-sonnet-5-5
+            --allowedTools "Bash,Read,Write,Edit,Glob,Grep"
+          settings: '{"attribution":{"commit":"","pr":""},"includeCoAuthoredBy":false}'
+
+      - name: ענפים ודוח
+        if: always() && steps.day.outputs.hold != 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          S1: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          S2: ${{ secrets.AGENT_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          mkdir -p "$IN"
+          pushed=""
+          if [ -s "$IN/branches.txt" ]; then
+            while IFS="$(printf '\t')" read -r branch title; do
+              case "$branch" in fix/auto-*) ;; *) continue ;; esac
+              if git push origin "refs/heads/$branch:refs/heads/$branch"; then
+                pushed="$pushed $branch"
+              else
+                echo "- הדחיפה של $branch נכשלה. הפרטים בריצה." >> "$IN/push-failed.txt"
+              fi
+            done < "$IN/branches.txt"
+          fi
+          if [ ! -s "$IN/report.md" ]; then
+            printf '[%s] הסוכן לא סיים את הריצה\n\nהסוכן לא כתב דוח. מה קרה, בריצה: %s\n' '{{SYSTEM_NAME}}' "$RUN_URL" > "$IN/report.md"
+          fi
+          title=$(head -n 1 "$IN/report.md")
+          {
+            tail -n +2 "$IN/report.md"
+            if [ -s "$IN/push-failed.txt" ]; then echo; cat "$IN/push-failed.txt"; fi
+            echo
+            echo "---"
+            echo "@{{REPO_OWNER}} · הריצה: $RUN_URL"
+          } > "$IN/body.md"
+          for v in "$S1" "$S2"; do
+            if [ -n "$v" ] && grep -qF -- "$v" "$IN/body.md" "$IN/report.md"; then
+              printf 'הדוח הוסר כי הופיע בו סוד. לא פותחים אותו. בקשי מ-Claude Code להחליף את המפתחות. הריצה: %s\n' "$RUN_URL" > "$IN/body.md"
+              title='[{{SYSTEM_NAME}}] הדוח הוסר: הופיע בו סוד'
+            fi
+          done
+          gh issue create --title "$title" --body-file "$IN/body.md"
+          echo "נדחפו:${pushed:- אין}" >> "$GITHUB_STEP_SUMMARY"
