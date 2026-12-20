@@ -1,0 +1,87 @@
+/* יעד: app/src/manual/manual.css
+ *
+ * רק תכונות לוגיות. שתי עמודות במחשב, עמודה אחת עד 760px.
+ * ⚠️ צבעים, פינות וקווים: כמו בכרטיסים שכבר יש במערכת, ומסקיל המותג.
+ */
+
+:root {
+  --manual-surface: #ffffff; /* ⚠️ רקע הכרטיס */
+  --manual-line: #d8d2c0; /* ⚠️ קו המסגרת */
+  --manual-heading: #1f3d2e; /* ⚠️ צבע הכותרות */
+  --manual-muted: #5f5f55; /* ⚠️ טקסט משני. ניגודיות 4.5:1 לפחות */
+}
+
+.manual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-block-start: 8px;
+}
+@media (max-width: 760px) {
+  .manual-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.manual-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--manual-surface);
+  border: 1px solid var(--manual-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* הצילום: כל הרוחב, והחלק העליון של המסך. לחיצה פותחת את הצילום המלא */
+.manual-shot {
+  position: relative;
+  display: block;
+  border-block-end: 1px solid var(--manual-line);
+  background: #f3f3f0;
+}
+.manual-shot img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: 420px;
+  object-fit: cover;
+  object-position: top;
+}
+.manual-shot-open {
+  position: absolute;
+  inset-block-end: 10px;
+  inset-inline-start: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--manual-heading);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.manual-shot:focus-visible {
+  outline: 3px solid var(--manual-heading);
+  outline-offset: -3px;
+}
+
+.manual-card-body {
+  padding: 16px 18px 20px;
+}
+.manual-card-body h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  color: var(--manual-heading);
+}
+.manual-card-body p {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+.manual-card-body ul {
+  margin: 0;
+  padding-inline-start: 20px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.manual-card-body li + li {
+  margin-block-start: 4px;
+}

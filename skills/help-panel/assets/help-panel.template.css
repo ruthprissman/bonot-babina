@@ -1,0 +1,162 @@
+/* יעד: app/src/components/help/help-panel.css
+ *
+ * רק תכונות לוגיות (inline-start / inline-end / block-start / block-end), כמו אצל רות:
+ * בעברית ובאנגלית הפאנל והכפתור מתהפכים לבד.
+ *
+ * ⚠️ הצבעים והגופן: מהמערכת ומסקיל המותג. מחליפים רק את ערכי ברירת המחדל במשתנים
+ *    שלמטה (למשל var(--brand) שכבר יש במערכת), לא את הכללים.
+ * ⚠️ הצד: הפאנל נפתח מהצד הנגדי לתפריט הראשי. בעברית התפריט בצד ימין (inline-start),
+ *    ולכן הפאנל נפתח משמאל (inline-end). תפריט בצד שמאל? מחליפים end ב-start, גם כאן
+ *    וגם בכפתור, ואת שני ה-keyframes.
+ * ⚠️ הפינה של הכפתור: פינה שאין בה כפתור נגישות, הודעה קופצת או כפתור קבוע אחר.
+ * --help-lift: כשיש בתחתית משהו קבוע (הודעת העוגיות כל עוד היא פתוחה, תפריט תחתון בטלפון),
+ *    הכפתור עולה מעליו. מי שמציג את הדבר הקבוע קובע את המשתנה בגובה שלו, ומוחק בסגירה.
+ */
+
+:root {
+  --help-accent: #1f3d2e; /* ⚠️ צבע הכפתור והכותרת, מהמותג */
+  --help-on-accent: #ffffff; /* ⚠️ הטקסט על הצבע הזה. ניגודיות 4.5:1 לפחות */
+  --help-surface: #ffffff; /* ⚠️ הרקע של הפאנל */
+  --help-ink: #22301d; /* ⚠️ הטקסט בפאנל */
+  --help-line: #d8d2c0; /* ⚠️ הקווים */
+  --help-panel-width: 400px;
+  --help-lift: 0px;
+}
+
+/* הכפתור הצף */
+.help-button {
+  position: fixed;
+  inset-block-end: calc(20px + var(--help-lift));
+  inset-inline-end: 20px;
+  z-index: 30; /* מעל המסכים. מעל הודעת העוגיות הוא עולה עם --help-lift, ולא מסתיר אותה */
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 50%;
+  border: none;
+  background: var(--help-accent);
+  color: var(--help-on-accent);
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+.help-button:hover {
+  opacity: 0.92;
+}
+.help-button:focus-visible {
+  outline: 3px solid var(--help-accent);
+  outline-offset: 3px;
+}
+
+/* הפאנל: לכל הגובה, בצד הנגדי לתפריט */
+dialog.help-panel {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inset-inline-start: auto;
+  margin: 0;
+  padding: 0;
+  inline-size: min(var(--help-panel-width), 100vw);
+  max-inline-size: 100vw;
+  block-size: 100dvh;
+  max-block-size: 100dvh;
+  border: none;
+  border-inline-start: 1px solid var(--help-line);
+  background: var(--help-surface);
+  color: var(--help-ink);
+  font-family: inherit;
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.18);
+}
+dialog.help-panel::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.help-panel-inner {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+}
+.help-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-block-end: 1px solid var(--help-line);
+}
+.help-panel-head h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--help-accent);
+}
+.help-panel-close {
+  flex: none;
+  inline-size: 36px;
+  block-size: 36px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--help-ink);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.help-panel-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.help-panel-close:focus-visible {
+  outline: 2px solid var(--help-accent);
+  outline-offset: 2px;
+}
+
+/* התוכן נגלל. התחתית (הקישור למדריך) נשארת במקום */
+.help-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+}
+.help-panel-body section + section {
+  margin-block-start: 18px;
+}
+.help-panel-body h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: var(--help-accent);
+}
+.help-panel-body p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+.help-panel-foot {
+  padding: 14px 20px;
+  border-block-start: 1px solid var(--help-line);
+}
+
+/* כניסה מהצד. בלי תנועה למי שביקשה במחשב שלה פחות תנועה */
+@media (prefers-reduced-motion: no-preference) {
+  dialog.help-panel[open] {
+    animation: help-panel-in-ltr 0.22s ease-out;
+  }
+  dialog.help-panel[open]:dir(rtl) {
+    animation-name: help-panel-in-rtl;
+  }
+}
+@keyframes help-panel-in-rtl {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes help-panel-in-ltr {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@media print {
+  .help-button {
+    display: none;
+  }
+}
