@@ -1,0 +1,22 @@
+<!--
+  יעד: app/index.html, בתוך <head>, מיד אחרי <meta charset="UTF-8" />, לפני הגופנים והסגנונות.
+
+  השפה והכיוון לפני שהדף מצויר, מהעוגייה. אצל רות השרת קורא את העוגייה (SSR) ושם את
+  <html lang dir> כבר ב-HTML הראשון, כדי שהדף לא ייטען משמאל לימין ואז יקפוץ. במערכות של
+  הקורס אין שרת שמצייר את הדף, ולכן הסקריפט הזה עושה את אותו דבר בדפדפן, לפני הציור.
+
+  התגית <html lang="he" dir="rtl"> נשארת כמו שהיא: בלי עוגייה (וגם אצל גוגל) המערכת בעברית.
+  ⚠️ ui_lang: אותו שם כמו LANG_COOKIE ב-app/src/i18n/languages.ts.
+  ⚠️ RTL: השפות שנכתבות מימין לשמאל. עברית וערבית כבר כאן.
+-->
+<script>
+  (function () {
+    var RTL = ['he', 'ar', 'fa', 'ur', 'yi'];
+    try {
+      var m = document.cookie.match(/(?:^|;\s*)ui_lang=([a-z]{2,3})(?:;|$)/);
+      if (!m) return;
+      document.documentElement.lang = m[1];
+      document.documentElement.dir = RTL.indexOf(m[1]) >= 0 ? 'rtl' : 'ltr';
+    } catch (e) {}
+  })();
+</script>
