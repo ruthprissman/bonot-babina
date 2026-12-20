@@ -42,9 +42,10 @@ jobs:
             j=$(curl -fsS --max-time 20 "https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&i=on&start=$today&end=$today") || j=""
             if [ "$dow" = "6" ] || ! grep -q '"items"' <<<"$j" || grep -q '"yomtov": *true' <<<"$j"; then
               echo "hold=yes" >> "$GITHUB_OUTPUT"
-              echo "היום שבת או חג, או שהבדיקה נכשלה: הסוכן לא רץ השבוע, ושום דבר לא נשלח." >> "$GITHUB_STEP_SUMMARY"
+              echo "היום שבת או חג, או שהבדיקה נכשלה: הסוכן לא רץ השבוע, ושום דבר לא נשלח." | tee -a "$GITHUB_STEP_SUMMARY"
             fi
           fi
+          tail -n 1 "$GITHUB_OUTPUT"
 
       - name: הקוד
         if: steps.day.outputs.hold != 'yes'
@@ -68,7 +69,7 @@ jobs:
             -d '{"p_days":7}' \
             -o "$IN/errors.json" -w '%{http_code}') || code=000
           echo "$code" > "$IN/status.txt"
-          echo "יומן השגיאות: $code" >> "$GITHUB_STEP_SUMMARY"
+          echo "יומן השגיאות: $code" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: הסוכן
         if: steps.day.outputs.hold != 'yes'
@@ -120,4 +121,4 @@ jobs:
             fi
           done
           gh issue create --title "$title" --body-file "$IN/body.md"
-          echo "נדחפו:${pushed:- אין}" >> "$GITHUB_STEP_SUMMARY"
+          echo "נדחפו:${pushed:- אין}" | tee -a "$GITHUB_STEP_SUMMARY"
