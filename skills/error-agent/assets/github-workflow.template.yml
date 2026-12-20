@@ -39,7 +39,7 @@ jobs:
           if [ "$SHABBAT_HOLD" = "yes" ]; then
             today=$(TZ=Asia/Jerusalem date +%F)
             dow=$(TZ=Asia/Jerusalem date +%u)
-            j=$(curl -sS --max-time 20 "https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&il=on&start=$today&end=$today") || j=""
+            j=$(curl -sS --max-time 20 "https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&i=on&start=$today&end=$today") || j=""
             if [ "$dow" = "6" ] || [ -z "$j" ] || printf '%s' "$j" | grep -q '"yomtov": *true'; then
               echo "hold=yes" >> "$GITHUB_OUTPUT"
               echo "היום שבת או חג, או שהבדיקה נכשלה: הסוכן לא רץ השבוע, ושום דבר לא נשלח." >> "$GITHUB_STEP_SUMMARY"
