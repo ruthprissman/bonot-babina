@@ -69,15 +69,16 @@ SUMIT: "בעבודה עם מסופי בדיקות - יש להשתמש רק בכ�
 **החזרה:** ב-`RedirectURL` SUMIT מוסיפה `OG-PaymentID`, `OG-CustomerID` ו-`OG-ExternalIdentifier`. במאמר על דפי התשלום הם כתובים אחרת (`og-paymentid`...), ולכן קוראים אותם בלי להבחין בין אותיות גדולות לרגילות. ב-`CancelRedirectURL` רק `OG-ExternalIdentifier`.
 
 **האימות:** `/billing/payments/get/` עם `{ PaymentID }`. ב-`Data.Payment`: `ID`, `CustomerID`, `Date`, `ValidPayment`, `Status`, `StatusDescription`, `Amount`, `Currency` (0 = ILS), `AuthNumber`, `FirstPaymentAmount`, `NonFirstPaymentAmount`, `ExternalIdentifier`, `DocumentID`, ו-`PaymentMethod` (בו גם פרטי כרטיס מוסתרים: לא שומרים כלום ממנו).
-- מאושר רק אם `ValidPayment` = true, ו-`ExternalIdentifier` = ה-token של הבקשה. את הסכום בודק `complete_payment`.
-- **בלי `OG-PaymentID`** (ביט, לשונית שנסגרה, "בדיקה מול הסולק"): `/billing/payments/list/` עם `Date_From`, `Date_To` (חובה, תאריך ושעה), `Valid: true`, `StartIndex`. עמודים של 1000, כל עוד `HasNextPage`. מחפשים תשלום שה-`ExternalIdentifier` שלו הוא ה-token.
+- **עם מספר תשלום:** מאושר כש-`ValidPayment` = true והסכום מדויק (את הסכום בודק `complete_payment`: סכום אחר = "לבדיקה שלך"). מספר תשלום אחד לא סוגר שתי בקשות, כי `paid_ref` ייחודי במסד.
+- **בדיקה נוספת, `ExternalIdentifier`:** מלא ושונה מה-token של הבקשה = "לא שייך לבקשה הזו", לא מסומן. ריק = מאושר לפי המספר והסכום.
+- **בלי `OG-PaymentID`** (ביט, לשונית שנסגרה, "בדיקה מול הסולק"): `/billing/payments/list/` עם `Date_From`, `Date_To` (חובה, תאריך ושעה), `Valid: true`, `StartIndex`. עמודים של 1000, כל עוד `HasNextPage`. מחפשים תשלום שה-`ExternalIdentifier` שלו הוא ה-token. לא נמצא? הבקשה נשארת "ממתין לתשלום", ותמיד אפשר לסמן ביד.
 
 **הודעה משרת לשרת (IPNURL):** מאמר העזרה 15316096 (25.8.2026): "ניתן להעביר את הפרמטר IPNURL, שאליו SUMIT תשלח הודעת HTTP POST לאחר השלמת תשלום מוצלח". אבל בסכמה של beginredirect אין את השדה, והסכמה לא מקבלת שדות נוספים. הוא מופיע רק בדוגמה. **לא נבדק.** בתבנית הוא כבוי (`SEND_IPNURL = false`). איך מנסים אותו: בסקיל, "SUMIT: הודעה משרת לשרת".
 
 ## מה לא נבדק
 
 - אם beginredirect מקבל `IPNURL`, ומה נשלח אליו (פורמט, חתימה, ניסיונות חוזרים). שום מקור לא מזכיר חתימה.
-- אם `ExternalIdentifier` חוזר תמיד ב-payments/get על תשלום מ-beginredirect. SUMIT: "כשקיים". הבדיקה הראשונה בעסק הבדיקות עונה על זה.
+- אם `ExternalIdentifier` חוזר תמיד ב-payments/get וב-payments/list על תשלום מ-beginredirect. SUMIT: "כשקיים". עם מספר תשלום זה לא עוצר אישור. בלי מספר תשלום (ביט, לשונית שנסגרה) החיפוש תלוי בו: אם הוא ריק, התשלום לא יימצא, והיא תסמן ביד. הבדיקה הראשונה בעסק הבדיקות עונה על זה.
 - אם `Amount` הוא סכום כל התשלומים, כשיש תשלומים. בודקים בעסק הבדיקות עם 3 תשלומים.
 - אם גם beginredirect לא מחזיר פרמטרים אחרי ביט (נכתב על דפי התשלום).
 - הערכים האפשריים של `Status` ו-`StatusDescription` בתוך התשלום.

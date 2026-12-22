@@ -8,8 +8,10 @@
 // איך תשלום מאומת ב-SUMIT:
 //   1. beginredirect מקבל ExternalIdentifier = ה-token של הבקשה, ומחזיר רק RedirectURL.
 //   2. הקונה חוזרת לדף שלנו, ו-SUMIT מוסיף לכתובת OG-PaymentID, OG-CustomerID, OG-ExternalIdentifier.
-//   3. השרת שואל את SUMIT: payments/get עם PaymentID. מאושר רק אם ValidPayment = true,
-//      וה-ExternalIdentifier של התשלום הוא ה-token של הבקשה הזו. את הסכום בודק complete_payment.
+//   3. השרת שואל את SUMIT: payments/get עם PaymentID. מאושר כש-ValidPayment = true, והסכום מדויק
+//      (את הסכום בודק complete_payment). מספר תשלום אחד לא יכול לסגור שתי בקשות (paid_ref ייחודי).
+//      בדיקה נוספת: ExternalIdentifier מלא ושונה מה-token של הבקשה = תשלום של בקשה אחרת, לא מסומן.
+//      ExternalIdentifier ריק: מאושר לפי המספר והסכום.
 //   4. בלי OG-PaymentID (תשלום בביט: SUMIT כותבים שהפרמטרים לא חוזרים. או שהקונה סגרה את הלשונית,
 //      או לחיצה על "בדיקה מול הסולק"): payments/list על הימים האחרונים, ומחפשים את התשלום
 //      שה-ExternalIdentifier שלו הוא ה-token. בדיוק אחד = מאומת. יותר מאחד = לבדיקה שלה.
@@ -86,12 +88,10 @@ type SumitPayment = {
 function judge(pay: SumitPayment | undefined | null, p: Payment): Verdict {
   if (!pay) return { kind: 'not_paid', reason: 'SUMIT לא החזירה תשלום' }
   if (pay.ValidPayment !== true) return { kind: 'not_paid', reason: 'התשלום לא תקין אצל SUMIT (ValidPayment)' }
-  if (!pay.ExternalIdentifier) {
-    // אצל SUMIT השדה מוגדר "כשקיים". אם הוא ריק, אין דרך לקשור את התשלום לבקשה הזו.
-    return { kind: 'review', reason: 'SUMIT אישרה תשלום בלי המזהה של הבקשה. בודקים בלוח של SUMIT ומסמנות ביד.' }
-  }
-  if (pay.ExternalIdentifier !== p.token) {
-    return { kind: 'rejected', reason: 'תשלום של בקשה אחרת הוצג כתשלום של הבקשה הזו' }
+  // בדיקה נוספת: מזהה מלא ושונה = התשלום שייך לבקשה אחרת. מזהה ריק (אצל SUMIT השדה "כשקיים"):
+  // מאשרים לפי מספר התשלום והסכום. complete_payment בודק את הסכום, ומספר תשלום סוגר בקשה אחת בלבד.
+  if (pay.ExternalIdentifier && pay.ExternalIdentifier !== p.token) {
+    return { kind: 'rejected', reason: 'לא שייך לבקשה הזו: תשלום של בקשה אחרת' }
   }
   if (pay.Currency !== undefined && pay.Currency !== 0 && pay.Currency !== 'ILS') {
     return { kind: 'review', reason: `התשלום לא בשקלים (Currency ${pay.Currency})` }
