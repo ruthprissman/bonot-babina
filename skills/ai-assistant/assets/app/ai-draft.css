@@ -1,0 +1,95 @@
+/* יעד: app/src/components/ai-draft.css
+ *
+ * רק תכונות לוגיות (inline-start / inline-end / block-start / block-end): בעברית הכול מתהפך לבד.
+ *
+ * ⚠️ הצבעים והגופן: מהמערכת ומסקיל המותג. מחליפים רק את ערכי ברירת המחדל במשתנים שלמטה
+ *    (למשל var(--brand) שכבר יש במערכת), לא את הכללים.
+ * ⚠️ בלי פס צבע בצד או למעלה. המסגרת של הטיוטה היא קו דק אחד מכל הצדדים.
+ */
+
+:root {
+  --ai-draft-accent: #1f3d2e; /* ⚠️ צבע הכפתור, מהמותג */
+  --ai-draft-on-accent: #ffffff; /* ⚠️ הטקסט על הצבע הזה. ניגודיות 4.5:1 לפחות */
+  --ai-draft-ink: #22301d; /* ⚠️ הטקסט */
+  --ai-draft-line: #d8d2c0; /* ⚠️ הקווים */
+  --ai-draft-error: #a12622; /* ⚠️ הודעת שגיאה. ניגודיות 4.5:1 לפחות על הרקע */
+}
+
+.ai-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  color: var(--ai-draft-ink);
+}
+
+.ai-draft__field,
+.ai-draft__result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.ai-draft textarea {
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding-block: 0.625rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--ai-draft-line);
+  border-radius: 8px;
+  font: inherit;
+  line-height: 1.6;
+  text-align: start;
+  resize: vertical;
+}
+
+.ai-draft__button {
+  align-self: flex-start;
+  min-block-size: 44px;
+  padding-inline: 1.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ai-draft-accent);
+  color: var(--ai-draft-on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ai-draft__button[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.8;
+}
+
+.ai-draft__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-draft__actions button {
+  min-block-size: 44px;
+  padding-inline: 1rem;
+  border: 1px solid var(--ai-draft-line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ai-draft button:focus-visible,
+.ai-draft textarea:focus-visible {
+  outline: 2px solid var(--ai-draft-accent);
+  outline-offset: 2px;
+}
+
+.ai-draft__error {
+  margin: 0;
+  color: var(--ai-draft-error);
+}
+
+.ai-draft__hint,
+.ai-draft__status {
+  margin: 0;
+  font-size: 0.9375rem;
+}
