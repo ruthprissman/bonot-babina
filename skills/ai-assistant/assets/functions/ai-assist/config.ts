@@ -14,7 +14,7 @@ import type { Effort, Provider } from './provider.ts'
 
 // ---- למלא ----------------------------------------------------------------------------
 export const PROVIDER: Provider = 'anthropic' // 'anthropic' = Claude API, 'openrouter' = OpenRouter
-export const MODEL = '<MODEL_ID>' // למלא מהרשימה הרשמית. נשאר '<MODEL_ID>'? הפונקציה לא עונה
+export const MODEL = '<MODEL_ID>' // למלא מהרשימה הרשמית. לא מולא? הפונקציה לא עונה, ולא יוצא כסף
 export const APP_NAME = '<system name in English>' // רק ב-OpenRouter: השם שיופיע שם. אותיות לטיניות בלבד
 // --------------------------------------------------------------------------------------
 
