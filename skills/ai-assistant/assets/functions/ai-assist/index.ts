@@ -118,7 +118,8 @@ async function logError(
   context: Record<string, unknown>,
   level: 'error' | 'warning' = 'error',
 ): Promise<void> {
-  console.error(`[${FUNCTION_NAME}]`, error instanceof Error ? error.message : String(error))
+  // ללוגים של הפונקציה ב-Supabase. בלי המפתח ובלי התוכן: רק ההודעה, מי, ובאיזו משימה.
+  console.error(`[${FUNCTION_NAME}] ${level}`, error instanceof Error ? error.message : String(error), { userId, ...context })
   await logFunctionError({ source: FUNCTION_NAME, error, level, userId, context }).catch(() => {}) // [log-error]
 }
 

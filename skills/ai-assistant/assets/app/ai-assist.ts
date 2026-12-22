@@ -44,7 +44,7 @@ export async function askAssistant(task: string, recordId: string | number, note
     }
     // השרת ענה? הוא כבר רשם ביומן את מה שצריך. לא ענה (אין רשת, הפונקציה לא עלתה)? רושמים מכאן.
     if (!answered) void logError({ source: 'ai-assist', error, context: { task } }) // [log-error]
-    throw new AssistantError(message, error)
+    throw new AssistantError(message, { answered, error })
   }
   const text = typeof data?.text === 'string' ? data.text : ''
   if (!text) throw new AssistantError(GENERIC, data)
