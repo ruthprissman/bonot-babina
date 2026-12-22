@@ -1,15 +1,17 @@
 // יעד: supabase/functions/ai-assist/provider.ts
 //
-// הפנייה לספק ה-AI: Claude API (Anthropic) או OpenRouter. תבנית מהקורס: Claude מעתיק כמו שהוא.
+// הפנייה לספק ה-AI: Claude API (Anthropic), OpenAI API (GPT), או OpenRouter. תבנית מהקורס: Claude מעתיק כמו שהוא.
 // בלי חבילות ובלי Deno: fetch בלבד, ולכן אפשר לבדוק את הקובץ גם במחשב, בלי מפתח ובלי רשת.
 //
-// מה שנבדק במסמכים הרשמיים ב-22.12.2026 כתוב ב-reference/anthropic-api.md וב-reference/openrouter-api.md.
+// מה שנבדק במסמכים הרשמיים ב-22.12.2026 כתוב ב-reference/anthropic-api.md, reference/openai-api.md
+// ו-reference/openrouter-api.md.
 //
 // ⚠️ המפתח מגיע מהסוד בשרת, ולא נכתב בשום מקום אחר. הוא לא נרשם ביומן, ולא חוזר למסך.
 // ⚠️ לא שולחים temperature (ב-Claude API, בגרסה 2026-10-21, הוא מחזיר 400), ולא thinking
-//    (בחלק מהמודלים אי אפשר לכבות אותו). את האורך קובעות ההנחיות, ולא max_tokens.
+//    (בחלק מהמודלים אי אפשר לכבות אותו). את האורך קובעות ההנחיות, ולא התקרה של הטוקנים.
+// ⚠️ ב-OpenAI: store: false, כדי שהתשובה לא תישמר אצלם 30 יום (ברירת המחדל ב-Responses API).
 
-export type Provider = 'anthropic' | 'openrouter'
+export type Provider = 'anthropic' | 'openai' | 'openrouter'
 export type Effort = 'low' | 'medium' | 'high'
 
 export type AiRequest = {
@@ -19,7 +21,7 @@ export type AiRequest = {
   system: string
   user: string
   maxTokens: number
-  /** רק ב-Claude API. */
+  /** ב-Claude API וב-OpenAI. */
   effort?: Effort
   /** רק ב-OpenRouter: השם שיופיע אצלם. */
   appName?: string
@@ -86,6 +88,7 @@ export class AiError extends Error {
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 const ANTHROPIC_VERSION = '2026-10-21'
+const OPENAI_URL = 'https://api.openai.com/v1/responses'
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
 
 // ---- הבקשה --------------------------------------------------------------------------
@@ -108,6 +111,27 @@ export function buildRequest(req: AiRequest): { url: string; init: RequestInit }
           'anthropic-version': ANTHROPIC_VERSION,
           'content-type': 'application/json',
         },
+        body: JSON.stringify(body),
+      },
+    }
+  }
+  if (req.provider === 'openai') {
+    // Responses API: מה ש-OpenAI ממליצים עליו לכל פרויקט חדש.
+    const body: Record<string, unknown> = {
+      model: req.model,
+      instructions: req.system,
+      input: req.user,
+      // כולל את טוקני החשיבה. נגמר באמצע? status: "incomplete".
+      max_output_tokens: req.maxTokens,
+      // לא לשמור את התשובה אצל OpenAI (ברירת המחדל: 30 יום).
+      store: false,
+    }
+    if (req.effort) body.reasoning = { effort: req.effort }
+    return {
+      url: OPENAI_URL,
+      init: {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${req.apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       },
     }
@@ -211,6 +235,81 @@ export function parseAnthropic(status: number, body: unknown, requestId: string 
   }
 }
 
+// ---- OpenAI (Responses API) ------------------------------------------------------------
+
+/** קודים של 429 שאומרים "נגמר הקרדיט" או "הגעתם לתקרה", ולא "לאט יותר". */
+const OPENAI_CREDIT_CODES = new Set([
+  'credit_balance_exhausted',
+  'organization_spend_limit_exceeded',
+  'project_spend_limit_exceeded',
+  'api_key_spend_limit_exceeded',
+  'organization_usage_limit_exceeded',
+  'insufficient_quota',
+])
+
+/** סיווג שגיאה של OpenAI: לפי הסטטוס, ואז לפי error.code ו-error.type. */
+export function classifyOpenAIError(status: number, error: Json | null, requestId: string | null): AiError {
+  const code = str(error?.code)
+  const type = str(error?.type)
+  const message = str(error?.message) ?? ''
+  const providerType = [type, code].filter(Boolean).join(' / ') || null
+  const detail = `OpenAI ${status}${providerType ? ` ${providerType}` : ''}: ${message}`.slice(0, 1000)
+  const extra = { status, providerType, requestId }
+  const credit = (code !== null && OPENAI_CREDIT_CODES.has(code)) || type === 'insufficient_quota'
+
+  if (status === 429 || status === 402) return new AiError(credit ? 'credits' : 'busy', detail, extra)
+  if (status === 401 || status === 403) return new AiError('key', detail, extra)
+  if (status === 400 || status === 404) return new AiError('config', detail, extra)
+  if (status === 413) return new AiError('too_long', detail, extra)
+  if (status === 408 || status === 504) return new AiError('timeout', detail, extra)
+  if (status >= 500) return new AiError('busy', detail, extra)
+  if (credit) return new AiError('credits', detail, extra)
+  return new AiError('unknown', detail, extra)
+}
+
+export function parseOpenAI(status: number, body: unknown, requestId: string | null): AiResult {
+  const root = obj(body)
+  const reqId = requestId ?? str(root?.id)
+  const error = obj(root?.error)
+  if (status < 200 || status >= 300) return throwError(classifyOpenAIError(status, error, reqId))
+  // תשובה עם status: "failed" מגיעה עם סטטוס 200 ועם error משלה. מסווגים לפי הקוד שבה.
+  if (error) {
+    const code = str(error.code) ?? ''
+    const asStatus = OPENAI_CREDIT_CODES.has(code) || code.includes('rate_limit') ? 429 : code === 'server_error' ? 500 : 400
+    return throwError(classifyOpenAIError(asStatus, error, reqId))
+  }
+
+  // הטקסט ברשימה output, בפריטים מסוג message. לפניהם יכול להופיע פריט reasoning, שלא מציגים.
+  const output = Array.isArray(root?.output) ? (root?.output as unknown[]) : []
+  let text = ''
+  let refused = false
+  for (const item of output.map((i) => obj(i))) {
+    if (item?.type !== 'message') continue
+    const content = Array.isArray(item.content) ? (item.content as unknown[]) : []
+    for (const part of content.map((c) => obj(c))) {
+      if (part?.type === 'output_text') text += str(part.text) ?? ''
+      if (part?.type === 'refusal') refused = true
+    }
+  }
+  text = text.trim()
+  const state = str(root?.status)
+  const reason = str(obj(root?.incomplete_details)?.reason)
+  const usage = obj(root?.usage)
+  const extra = { status, requestId: reqId, providerType: reason ?? state }
+  if (!text && (refused || reason === 'content_filter')) {
+    return throwError(new AiError('refused', `OpenAI: refused (${reason ?? 'refusal'})`, extra))
+  }
+  if (!text) return throwError(new AiError('empty', `OpenAI: no text (status=${state ?? 'none'}, reason=${reason ?? 'none'})`, extra))
+  return {
+    text,
+    truncated: state === 'incomplete',
+    inputTokens: num(usage?.input_tokens),
+    outputTokens: num(usage?.output_tokens),
+    model: str(root?.model) ?? '',
+    requestId: reqId,
+  }
+}
+
 // ---- OpenRouter ------------------------------------------------------------------------
 
 /** סיווג שגיאה של OpenRouter, לפי error.code (ואם אין, לפי סטטוס ה-HTTP). */
@@ -308,5 +407,6 @@ export async function callModel(req: AiRequest, fetchImpl: typeof fetch = fetch)
   if (req.provider === 'anthropic') {
     return parseAnthropic(response.status, body, response.headers.get('request-id'))
   }
+  if (req.provider === 'openai') return parseOpenAI(response.status, body, response.headers.get('x-request-id'))
   return parseOpenRouter(response.status, body)
 }

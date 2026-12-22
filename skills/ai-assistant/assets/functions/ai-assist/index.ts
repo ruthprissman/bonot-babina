@@ -200,7 +200,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       system,
       user,
       maxTokens: MAX_OUTPUT_TOKENS,
-      effort: PROVIDER === 'anthropic' ? EFFORT : undefined,
+      effort: PROVIDER === 'openrouter' ? undefined : EFFORT,
       appName: APP_NAME,
       timeoutMs: TIMEOUT_MS,
     })

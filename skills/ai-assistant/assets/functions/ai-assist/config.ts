@@ -5,6 +5,7 @@
 //
 // ⚠️ את MODEL לא כותבים מהזיכרון. Claude קורא את הרשימה הרשמית בזמן הבנייה:
 //    Claude API: https://platform.claude.com/docs/en/about-claude/models/overview
+//    OpenAI:     https://developers.openai.com/api/docs/models
 //    OpenRouter: https://openrouter.ai/api/v1/models
 // ⚠️ בעמודות (columns) רק מה שבאמת צריך למשימה. אף פעם לא עמודה מוצפנת (שמסתיימת ב-_enc),
 //    לא עמודה בעיגולים (שנסגרה בהרשאות עמודה), לא סיסמה, לא מספר זהות ולא פרטי תשלום.
@@ -13,13 +14,14 @@
 import type { Effort, Provider } from './provider.ts'
 
 // ---- למלא ----------------------------------------------------------------------------
-export const PROVIDER: Provider = 'anthropic' // 'anthropic' = Claude API, 'openrouter' = OpenRouter
+export const PROVIDER: Provider = 'anthropic' // 'anthropic' = Claude ישירות, 'openai' = GPT ישירות, 'openrouter' = OpenRouter
 export const MODEL = '<MODEL_ID>' // למלא מהרשימה הרשמית. לא מולא? הפונקציה לא עונה, ולא יוצא כסף
 export const APP_NAME = '<system name in English>' // רק ב-OpenRouter: השם שיופיע שם. אותיות לטיניות בלבד
 // --------------------------------------------------------------------------------------
 
 /** הסוד בשרת, לפי הספק. */
-export const API_KEY_SECRET = PROVIDER === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'OPENROUTER_API_KEY'
+export const API_KEY_SECRET =
+  PROVIDER === 'anthropic' ? 'ANTHROPIC_API_KEY' : PROVIDER === 'openai' ? 'OPENAI_API_KEY' : 'OPENROUTER_API_KEY'
 
 /** כמה בקשות בשעה לכל משתמשת. כל ניסיון נספר, גם אם נכשל. */
 export const PER_USER_PER_HOUR = 20
@@ -27,7 +29,7 @@ export const PER_USER_PER_HOUR = 20
 /** התקרה של הטוקנים שחוזרים. גבוהה בכוונה: החשיבה של המודל נספרת בתוכה. האורך נקבע ב-maxWords. */
 export const MAX_OUTPUT_TOKENS = 4000
 
-/** כמה לחשוב (רק ב-Claude API). לסיכום ולטיוטה: 'low'. */
+/** כמה לחשוב (ב-Claude API וב-OpenAI). לסיכום ולטיוטה: 'low'. */
 export const EFFORT: Effort = 'low'
 
 /** אחרי כמה זמן מוותרים. */
