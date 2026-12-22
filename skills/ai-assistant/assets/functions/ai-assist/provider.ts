@@ -174,6 +174,10 @@ function str(value: unknown): string | null {
 function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
+/** ספקים מצטטים לפעמים חלק מהמפתח בהודעת השגיאה. לפני היומן מוחקים כל מה שנראה כמו מפתח. */
+function hideKeys(text: string): string {
+  return text.replace(/\b(sk|key)-[A-Za-z0-9_*.\-]{4,}/gi, '[מפתח הוסתר]')
+}
 
 // ---- Claude API ------------------------------------------------------------------------
 
@@ -181,7 +185,7 @@ function num(value: unknown): number | null {
 export function classifyAnthropicError(status: number, body: unknown, requestId: string | null): AiError {
   const error = obj(obj(body)?.error)
   const type = str(error?.type)
-  const message = str(error?.message) ?? ''
+  const message = hideKeys(str(error?.message) ?? '')
   const code = str(obj(error?.details)?.error_code)
   const reqId = str(obj(body)?.request_id) ?? requestId
   const providerType = [type, code].filter(Boolean).join(' / ') || null
@@ -251,7 +255,7 @@ const OPENAI_CREDIT_CODES = new Set([
 export function classifyOpenAIError(status: number, error: Json | null, requestId: string | null): AiError {
   const code = str(error?.code)
   const type = str(error?.type)
-  const message = str(error?.message) ?? ''
+  const message = hideKeys(str(error?.message) ?? '')
   const providerType = [type, code].filter(Boolean).join(' / ') || null
   const detail = `OpenAI ${status}${providerType ? ` ${providerType}` : ''}: ${message}`.slice(0, 1000)
   const extra = { status, providerType, requestId }
@@ -315,7 +319,7 @@ export function parseOpenAI(status: number, body: unknown, requestId: string | n
 /** סיווג שגיאה של OpenRouter, לפי error.code (ואם אין, לפי סטטוס ה-HTTP). */
 export function classifyOpenRouterError(status: number, error: Json | null, requestId: string | null): AiError {
   const code = num(error?.code) ?? status
-  const message = str(error?.message) ?? ''
+  const message = hideKeys(str(error?.message) ?? '')
   const metadata = obj(error?.metadata)
   const limitSource = str(metadata?.limit_source)
   const providerType = limitSource ? `limit_source=${limitSource}` : null
