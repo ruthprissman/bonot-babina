@@ -51,7 +51,11 @@ Deno.serve(async (req) => {
       const result = await recordNotice(admin, adapter.id, fields)
       await logPayEvent(admin, 'payment_notice', {
         provider: adapter.id,
-        what: result === 'duplicate' ? 'אותה הודעה מחברת הסליקה הגיעה שוב.' : 'הגיעה הודעה מחברת הסליקה. מחכה לאישור שלך.',
+        what: result === 'failed'
+          ? 'חברת הסליקה דיווחה על תשלום שנכשל. לא נרשם לאישור.'
+          : result === 'duplicate'
+          ? 'אותה הודעה מחברת הסליקה הגיעה שוב.'
+          : 'הגיעה הודעה מחברת הסליקה. מחכה לאישור שלך.',
         field_names: fieldNames.slice(0, 40),
       })
       return json({ ok: true }, 200)

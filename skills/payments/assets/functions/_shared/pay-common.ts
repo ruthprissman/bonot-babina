@@ -455,11 +455,24 @@ function pick(fields: Record<string, string>, names: string[]): string | null {
   return null
 }
 
+/**
+ * ההודעה עצמה אומרת שהתשלום נכשל? (Cardcom שולחת גם על כישלונות: responsecode שאינו 0.
+ * Grow: data[statusCode] שאינו 2.) הודעה כזו לא נרשמת לאישור, כדי שכרטיס שנדחה לא יסומן "שולם" בטעות.
+ */
+export function noticeSaysFailed(fields: Record<string, string>): boolean {
+  const cardcom = hint(fields, 'responsecode')
+  if (cardcom !== null && cardcom.trim() !== '0') return true
+  const grow = hint(fields, 'data[statusCode]') ?? hint(fields, 'data.statusCode')
+  if (grow !== null && grow.trim() !== '2') return true
+  return false
+}
+
 export async function recordNotice(
   admin: SupabaseClient,
   provider: string,
   fields: Record<string, string>,
-): Promise<'recorded' | 'duplicate'> {
+): Promise<'recorded' | 'duplicate' | 'failed'> {
+  if (noticeSaysFailed(fields)) return 'failed'
   const rawAmount = pick(fields, NOTICE_AMOUNT)
   const amount = rawAmount && /^\d+(\.\d{1,2})?$/.test(rawAmount.replace(/,/g, '')) ? Number(rawAmount.replace(/,/g, '')) : null
   const email = pick(fields, NOTICE_EMAIL)

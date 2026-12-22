@@ -90,7 +90,7 @@ description: סליקה במערכת, כדי שלקוחות ישלמו בכרט�
 - **`סליקה.md`** בתיקייה של המערכת: איזו חברה, איזו דרך, מצב החשבון ("בתהליך פתיחה"?), ומה נבדק.
 - **ב"תכנון המערכת.md"** יש "## סליקה"? אז שלב 1 גמור.
 - **המסד:** `select to_regclass('public.payments'), to_regclass('public.payment_attempts'), to_regprocedure('public.complete_payment(bigint,text,numeric,text)')` לא ריקים?
-- **הפונקציות:** `npx supabase functions list --project-ref <ref>` מראה `pay-start`, `pay-check`, `pay-notify`? ו-`npx supabase secrets list --project-ref <ref>` מראה את שמות המפתחות, `PAY_MODE` ו-`PAY_SITE_URL`?
+- **הפונקציות:** `npx supabase functions list --project-ref <ref>` מראה `pay-start`, `pay-check`, `pay-notify` (בדרך 2 רק `pay-notify`)? ו-`npx supabase secrets list --project-ref <ref>` מראה את שמות המפתחות, `PAY_MODE` ו-`PAY_SITE_URL` (בדרך 2: `PAY_NOTICE_KEY`)?
 - **הקוד:** יש `app/src/payments.ts`? יש דף בכתובת `/pay/`?
 - **בדיקות:** `select mode, status, paid_source, count(*) from public.payments group by 1, 2, 3`. יש שורה `test` עם `paid`? הבדיקה מקצה לקצה כבר התחילה.
 - מה שקיים ונכון, לא עושים שוב.
@@ -217,9 +217,9 @@ description: סליקה במערכת, כדי שלקוחות ישלמו בכרט�
    **בדרך 2:** רק `pay-notify`, באותה פקודה.
 6. **בודק שהן פתוחות, ושלא קורה כלום בלי קוד תקין:**
    - `curl -sS -o /dev/null -w "%{http_code}" -X POST "https://<ref>.supabase.co/functions/v1/pay-notify?t=0"` מחזיר `200`, **לא 401**. 401 = הועלתה בלי `--no-verify-jwt`.
-   - `curl -sS -X POST "https://<ref>.supabase.co/functions/v1/pay-check" -H "Content-Type: application/json" -d '{"token":"0"}'` מחזיר 404 עם "הקישור לתשלום לא נמצא".
+   - (דרך 1) `curl -sS -X POST "https://<ref>.supabase.co/functions/v1/pay-check" -H "Content-Type: application/json" -d '{"token":"0"}'` מחזיר 404 עם "הקישור לתשלום לא נמצא".
    - ביומן הפעולות נרשמה שורה `payment_notice`: "הגיעה הודעה בלי קישור תקין".
-   - עד שהמפתחות שמורים (שלב 7), `pay-start` עונה "משהו השתבש", וביומן השגיאות `missing config`. זה צפוי.
+   - (דרך 1) עד שהמפתחות שמורים (שלב 7), `pay-start` עונה "משהו השתבש", וביומן השגיאות `missing config`. זה צפוי.
    - **בדרך 2:** `curl -sS -X POST "https://<ref>.supabase.co/functions/v1/pay-notify?k=wrong" -d "sum=10"` מחזיר `{"ok":false}`, ובטבלה `payment_notices` לא נוספה שורה. ביומן: "הגיעה הודעה עם מפתח שגוי".
 
 ## שלב 7: המפתחות, קודם של הבדיקות
@@ -263,7 +263,7 @@ description: סליקה במערכת, כדי שלקוחות ישלמו בכרט�
    - **חזרה עם `?r=failed`:** "התשלום לא הושלם. אפשר לנסות שוב.", וכפתור "לתשלום".
    - בקשה ששולמה: "הבקשה הזו כבר שולמה." בקשה שבוטלה: "בקשת התשלום בוטלה."
 4. **דף קנייה `/buy/<slug>`** (רק אם בחרה): שם המוצר והמחיר מ-`pay_products`, ושלושה שדות: שם מלא, מייל, טלפון, עם בדיקת קלט. "לתשלום" קורא ל-`startProductPayment`. המחיר לא נשלח מהדף: השרת קורא אותו בעצמו. והמוצרים: מסך פשוט לבעלת העסק, או **Claude** מוסיף אותם עם הטוקן.
-5. **דרך 2 בלבד:** מסך "הודעות מחברת הסליקה": כל הודעה עם הסכום, השם והמייל שהגיעו, וכפתורים "זה התשלום של..." (בוחרת בקשה, `settle_payment_notice`) ו"להתעלם". בלי `/pay/<token>` ובלי "בדיקה מול חברת הסליקה": את הקישור לדף שבנתה בלוח היא שולחת ללקוחה.
+5. **דרך 2 בלבד:** מסך "הודעות מחברת הסליקה": כל הודעה עם הסכום, השם והמייל שהגיעו (הודעה שאומרת שהתשלום נכשל לא נרשמת בכלל, רק ביומן), וכפתורים "זה התשלום של..." (בוחרת בקשה, `settle_payment_notice`) ו"להתעלם". בלי `/pay/<token>` ובלי "בדיקה מול חברת הסליקה": את הקישור לדף שבנתה בלוח היא שולחת ללקוחה.
 6. **בדיקת הקלט** (אם יש input-validation): פונקציה לטופס בקשת התשלום, עם הכללים: על מה, חובה, 2 עד 50 תווים; סכום, מספר גדול מ-0, עד הסכום הגבוה ביותר, עד שתי ספרות אחרי הנקודה; מספר תשלומים, 1 עד המרבי. ושורות חדשות ב"בדיקת הקלט.md".
 7. **יומן הפעולות:** במסך "יומן פעולות", שמות בעברית לסוגים החדשים: `payment_started` "נפתח דף תשלום", `payment_verified` "תשלום אומת", `payment_needs_review` "תשלום לבדיקה", `payment_rejected` "תשלום שלא סומן", `payment_notice` "הודעה מחברת הסליקה". ובטבלה "## יומן פעולות" בתכנון, אותן שורות.
 8. **פאנל העזרה והמדריך** (אם יש): טקסט קצר למסך "תשלומים" ולדף התשלום.

@@ -134,9 +134,10 @@ export const adapter: PayAdapter = {
       try {
         data = await sumit<{ Payment?: SumitPayment }>('/billing/payments/get/', { PaymentID: Number(paymentId) })
       } catch (e) {
-        // SUMIT ענתה "לא" (למשל מספר תשלום מומצא): ממשיכים לחיפוש לפי ה-ExternalIdentifier למטה.
-        // אם הבעיה היא מפתח שגוי, גם החיפוש ייכשל, וזה יגיע ליומן השגיאות. תקלת רשת: זורקים מיד.
-        if (!(e instanceof SumitStatusError && (e.sumitStatus === 1 || e.sumitStatus === 'BusinessError'))) throw e
+        // SUMIT ענתה, אבל לא עם תשלום (למשל מספר תשלום מומצא. איזה Status חוזר אז, לא נבדק):
+        // ממשיכים לחיפוש לפי ה-ExternalIdentifier למטה. מפתח שגוי או תקלה אצלם: גם החיפוש ייכשל,
+        // וזה יגיע ליומן השגיאות. תקלת רשת (בלי תשובה מ-SUMIT): זורקים מיד.
+        if (!(e instanceof SumitStatusError)) throw e
       }
       if (data) return { ...judge(data.Payment, payment), seen: fieldNamesOf(data) }
     }
